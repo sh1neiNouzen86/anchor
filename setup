@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# omarchy plugin add only clones files, so this is the rest of the install:
+# the anchor CLI the panel runs. Safe to run again after `omarchy plugin update`.
+set -euo pipefail
+
+root=$(cd "$(dirname "$0")" && pwd)
+bin="$HOME/.local/bin"
+
+# libdbus headers and pkg-config for the Secret Service credential store.
+omarchy pkg add dbus pkgconf gnome-keyring
+
+[[ -x $HOME/.cargo/bin/cargo ]] && PATH="$HOME/.cargo/bin:$PATH"
+command -v cargo >/dev/null || {
+  echo 'Rust is required to build Anchor. Install it with: omarchy install dev-env rust' >&2
+  exit 1
+}
+
+# Build outside this folder: it is the plugin checkout, which the shell watches and
+# `omarchy plugin update` validates (symlinks are refused), so no target/ here.
+export CARGO_TARGET_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/anchor-target"
+
+# A fixed path, so git's credential-helper entry never moves. Omarchy puts
+# ~/.local/bin on PATH, which is where the panel finds anchor.
+cargo install --locked --force --path "$root/crates/cli" --root "$HOME/.local"
+
+# Point git and gh at the installed CLI (a no-op until accounts exist).
+"$bin/anchor" sync
+
+echo "Installed Anchor: $bin/anchor"
+echo "Open the Anchor icon in the bar to add an account."

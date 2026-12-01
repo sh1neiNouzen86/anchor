@@ -1,0 +1,20 @@
+[package]
+name = "anchor-gui"
+version.workspace = true
+edition = "2024"
+description = "anchor desktop UI (GPUI via gpui-kit)"
+
+[[bin]]
+name = "anchor-gui"
+path = "src/main.rs"
+
+[dependencies]
+anchor-core.workspace = true
+anyhow.workspace = true
+# GPUI + gpui-component + platform in one dependency; pins gpui-pre 0.3.12 with runtime shaders,
+# so no fxc.exe / Windows SDK shader compiler is needed.
+gpui-kit = "=0.10.0"
+webbrowser = "1"
+
+[target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
+tray-icon = "0.21"

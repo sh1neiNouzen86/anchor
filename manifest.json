@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.sh1neinouzen86.anchor",
+  "name": "Anchor",
+  "version": "0.1.0",
+  "author": "sh1neiNouzen86",
+  "description": "Manage forge accounts from the Omarchy bar.",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "Panel.qml" },
+  "barWidget": {
+    "displayName": "Anchor",
+    "description": "View and check your Git forge accounts.",
+    "category": "Development",
+    "aliases": ["git", "accounts", "credentials"],
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}
