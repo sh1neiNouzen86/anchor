@@ -41,8 +41,8 @@ pub fn client_for(forge: Forge, host: &str, client_id: Option<&str>) -> Option<C
             auth_url: format!("{b}/login/oauth/authorize"),
             token_url: format!("{b}/login/oauth/access_token"),
             device_url: Some(format!("{b}/login/device/code")),
-            // read:org is what gh needs on top of git's scopes
-            scopes: s(&["repo", "gist", "workflow", "read:org"]),
+            // Request repository deletion at sign-in so later operations need no scope upgrade.
+            scopes: s(&["repo", "gist", "workflow", "read:org", "delete_repo"]),
         }),
         Forge::GitLab if host == "gitlab.com" || client_id.is_some() => Some(Client {
             client_id: client_id
@@ -327,6 +327,8 @@ mod tests {
     #[test]
     fn presets() {
         assert!(client_for(Forge::GitHub, "github.com", None).unwrap().device_url.is_some());
+        assert!(client_for(Forge::GitHub, "github.com", None).unwrap().scopes.iter().any(|s| s == "delete_repo"));
+        assert!(client_for(Forge::GitHub, "github.example.com", Some("abc")).unwrap().scopes.iter().any(|s| s == "delete_repo"));
         assert!(client_for(Forge::GitLab, "gitlab.example.com", None).is_none());
         assert!(client_for(Forge::GitLab, "gitlab.example.com", Some("abc")).is_some());
         assert_eq!(client_for(Forge::Forgejo, "git.example.org", None).unwrap().client_id, "a4792ccc-144e-407e-86c9-5e7d8d9c3269");

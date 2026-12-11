@@ -59,9 +59,9 @@ impl Forge {
             // classic PAT: can be set to never expire, and is not an OAuth-app token, so it is not
             // subject to GitHub's 10-tokens-per-app revocation that kept killing `gh auth login`.
             Forge::GitHub if host == "github.com" => {
-                "https://github.com/settings/tokens/new?scopes=repo,read:org,workflow,gist&description=anchor".into()
+                "https://github.com/settings/tokens/new?scopes=repo,read:org,workflow,gist,delete_repo&description=anchor".into()
             }
-            Forge::GitHub => format!("https://{host}/settings/tokens/new?scopes=repo,read:org,workflow,gist&description=anchor"),
+            Forge::GitHub => format!("https://{host}/settings/tokens/new?scopes=repo,read:org,workflow,gist,delete_repo&description=anchor"),
             Forge::GitLab => format!(
                 "https://{host}/-/user_settings/personal_access_tokens?name=anchor&scopes=api,read_user,write_repository"
             ),
@@ -262,6 +262,13 @@ mod tests {
         assert_eq!(normalize_host("https://GitHub.com/"), "github.com");
         assert_eq!(normalize_host("codeberg.org/user/repo"), "codeberg.org");
         assert_eq!(normalize_host(" git.example.com:3000 "), "git.example.com:3000");
+    }
+
+    #[test]
+    fn github_token_urls_request_repository_deletion() {
+        for host in ["github.com", "github.example.com"] {
+            assert!(Forge::GitHub.token_url(host).contains("delete_repo"));
+        }
     }
 
     #[test]

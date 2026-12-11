@@ -141,7 +141,7 @@ fn run() -> anyhow::Result<()> {
             } else {
                 eprintln!("Create a token at:\n  {url}");
                 if forge == Forge::GitHub {
-                    eprintln!("  (classic token, Expiration: No expiration, scopes repo, read:org, workflow, gist)");
+                    eprintln!("  (classic token, Expiration: No expiration, scopes repo, read:org, workflow, gist, delete_repo)");
                 }
                 rpassword::prompt_password(format!("{} token for {host} (hidden): ", forge.name()))?
             };

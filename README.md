@@ -68,6 +68,8 @@ Without the CLI the panel says "Could not load accounts. Check that Anchor is in
 | any Gitea ≥ 1.22 / Forgejo | same | the client every instance ships for git helpers |
 | self-hosted GitLab, GitHub Enterprise | same | your own app: `anchor login --host … --client-id …` |
 
+GitHub sign-in requests `repo`, `gist`, `workflow`, `read:org`, and `delete_repo`. The last scope allows deletion of repositories the account is permitted to administer. Existing and imported credentials do not gain new scopes automatically: sign in again or replace the token to grant it. GitHub, organization policies, and other forges may still require additional authorization or restrict operations.
+
 GitLab and Gitea access tokens expire after 1–2 hours. anchor keeps the refresh token in its own credential entry. Whenever git, `anchor check` or `anchor sync` needs an access token that is within 5 minutes of expiring, anchor renews it.
 
 ### Import what the computer already has

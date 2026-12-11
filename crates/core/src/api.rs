@@ -93,6 +93,9 @@ fn github(base: &str, token: &str) -> anyhow::Result<Identity> {
                 warnings.push(format!("missing scope {need} (gh needs it)"));
             }
         }
+        if !s.iter().any(|x| x == "delete_repo") {
+            warnings.push("missing scope delete_repo (repository deletion needs it; sign in again to grant it)".into());
+        }
     }
     Ok(Identity {
         username: body["login"].as_str().ok_or_else(|| anyhow::anyhow!("no login in /user"))?.to_string(),
