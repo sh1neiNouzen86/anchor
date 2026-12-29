@@ -1,4 +1,5 @@
 mod tui;
+mod update;
 
 use std::io::{self, BufRead, IsTerminal};
 
@@ -92,8 +93,23 @@ enum Cmd {
     Doctor,
     /// Terminal UI
     Tui,
-    /// Desktop UI (GPUI)
-    Gui,
+    /// Desktop UI (kuro-ui on Windows, GPUI on macOS/Linux)
+    Gui {
+        /// Start hidden in the system tray (Windows)
+        #[arg(long, short = 'm', alias = "background")]
+        minimized: bool,
+    },
+    /// Check for and install a newer signed release
+    Update {
+        /// Only report whether an update exists
+        #[arg(long)]
+        check: bool,
+    },
+    /// Show or change automatic updates for the GUI and TUI
+    AutoUpdate {
+        #[arg(value_parser = ["on", "off", "status"], default_value = "status")]
+        state: String,
+    },
     /// git credential helper protocol (configured by `anchor sync`)
     #[command(hide = true)]
     GitCredential { action: String },
@@ -224,9 +240,25 @@ fn run() -> anyhow::Result<()> {
         Cmd::Sync { json } => print_steps(&sync::sync_all(&store, &std::env::current_exe()?), json),
         Cmd::Doctor => doctor(&store)?,
         Cmd::Tui => tui::run(store)?,
-        Cmd::Gui => {
+        Cmd::Gui { minimized } => {
             let gui = std::env::current_exe()?.with_file_name(if cfg!(windows) { "anchor-gui.exe" } else { "anchor-gui" });
-            std::process::Command::new(&gui).spawn().with_context(|| format!("starting {}", gui.display()))?;
+            let mut cmd = std::process::Command::new(&gui);
+            if minimized {
+                cmd.arg("--minimized");
+            }
+            cmd.spawn().with_context(|| format!("starting {}", gui.display()))?;
+        }
+        Cmd::Update { check } => {
+            let code = update::run(check);
+            if code != 0 {
+                std::process::exit(code);
+            }
+        }
+        Cmd::AutoUpdate { state } => {
+            let code = update::auto(&state);
+            if code != 0 {
+                std::process::exit(code);
+            }
         }
     }
     Ok(())

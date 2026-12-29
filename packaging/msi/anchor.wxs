@@ -1,0 +1,50 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package
+      Name="Anchor"
+      Manufacturer="sh1neiNouzen86"
+      Version="$(var.ProductVersion)"
+      UpgradeCode="9E4C2F18-6A3B-4D71-8C95-3F1E7B4A6D02"
+      Scope="perUser"
+      Compressed="yes">
+
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of Anchor is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/sh1neiNouzen86/anchor" />
+
+    <!-- %LOCALAPPDATA%\Anchor\bin must match msi_dir in crates/core/src/update.rs -->
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="APPFOLDER" Name="Anchor">
+        <Directory Id="INSTALLFOLDER" Name="bin" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="ApplicationProgramsFolder" Name="Anchor" />
+    </StandardDirectory>
+
+    <ComponentGroup Id="ProductComponents" Directory="INSTALLFOLDER">
+      <Component Id="CliExecutable">
+        <File Id="CliExe" Source="$(var.BinDir)\anchor.exe" KeyPath="yes" />
+      </Component>
+      <Component Id="GuiExecutable">
+        <File Id="GuiExe" Source="$(var.BinDir)\anchor-gui.exe" KeyPath="yes" />
+      </Component>
+      <Component Id="UserPath" Guid="7C2D9A51-4F83-4B16-A920-6E4C8B1D3F77">
+        <Environment Id="UserPath" Name="PATH" Value="[INSTALLFOLDER]" Action="set" Part="last" System="no" Permanent="no" />
+        <RegistryValue Root="HKCU" Key="Software\Anchor" Name="Path" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <ComponentGroup Id="Shortcuts" Directory="ApplicationProgramsFolder">
+      <Component Id="StartMenuShortcut" Guid="4B8E1C63-92D5-4A78-B314-5D9F2A6E8C41">
+        <Shortcut Id="AnchorShortcut" Name="Anchor" Target="[INSTALLFOLDER]anchor-gui.exe" WorkingDirectory="INSTALLFOLDER" />
+        <RemoveFolder Id="RemoveStartMenuFolder" On="uninstall" />
+        <RegistryValue Root="HKCU" Key="Software\Anchor" Name="Installed" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <Feature Id="MainFeature" Title="Anchor" Level="1">
+      <ComponentGroupRef Id="ProductComponents" />
+      <ComponentGroupRef Id="Shortcuts" />
+    </Feature>
+  </Package>
+</Wix>

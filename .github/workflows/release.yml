@@ -1,0 +1,139 @@
+name: Build & Release Anchor
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*.*.*']
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install WiX v5 CLI
+        run: dotnet tool install --global wix --version 5.0.2
+
+      - name: Check version
+        shell: pwsh
+        run: |
+          .\scripts\bump.ps1 -Check
+          $v = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$v") {
+            throw "Tag $env:GITHUB_REF_NAME does not match Cargo version $v"
+          }
+
+      - name: Test and build (unsigned)
+        if: github.ref_type != 'tag'
+        shell: pwsh
+        run: .\scripts\build.ps1
+
+      - name: Test, build, sign and verify
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          SIGNING_CERT_BASE64: ${{ secrets.SIGNING_CERT_BASE64 }}
+          ANCHOR_CERT_PASSWORD: ${{ secrets.SIGNING_CERT_PASSWORD }}
+        run: |
+          if (-not $env:SIGNING_CERT_BASE64) { throw 'SIGNING_CERT_BASE64 is missing; refusing an unsigned release' }
+          $env:ANCHOR_CERT_PFX = Join-Path $env:RUNNER_TEMP 'codesign.pfx'
+          [IO.File]::WriteAllBytes($env:ANCHOR_CERT_PFX, [Convert]::FromBase64String($env:SIGNING_CERT_BASE64))
+          try {
+            .\scripts\build.ps1 -Sign
+            .\scripts\verify-signatures.ps1
+          } finally {
+            Remove-Item $env:ANCHOR_CERT_PFX -Force -ErrorAction SilentlyContinue
+          }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: anchor-windows-x64
+          path: |
+            dist/*.msi
+            dist/*.zip
+
+  unix:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-gnu, name: linux-x86_64, test: true }
+          - { os: macos-latest, target: aarch64-apple-darwin, name: macos-aarch64, test: true }
+          - { os: macos-latest, target: x86_64-apple-darwin, name: macos-x86_64, test: false }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Install libdbus
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
+
+      - name: Test
+        if: matrix.test
+        run: cargo test --locked -p anchor-core -p anchor
+
+      - name: Build and package CLI/TUI
+        run: |
+          cargo build --release --locked -p anchor --target ${{ matrix.target }}
+          version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')
+          mkdir -p stage dist
+          cp target/${{ matrix.target }}/release/anchor README.md stage/
+          if [ "$RUNNER_OS" = macOS ]; then
+            # Ad-hoc signature: integrity only, no Apple Developer ID.
+            codesign --force --sign - stage/anchor
+            codesign --verify --strict stage/anchor
+          fi
+          tar -czf "dist/anchor-$version-${{ matrix.name }}.tar.gz" -C stage anchor README.md
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: anchor-${{ matrix.name }}
+          path: dist/*.tar.gz
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: [windows, unix]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: actions/download-artifact@v8
+        with:
+          path: release
+          merge-multiple: true
+
+      - name: Sign update manifest and checksums
+        env:
+          KURO_UPDATE_KEY: ${{ secrets.KURO_UPDATE_KEY }}
+          KURO_UPDATE_KEY_PASSWORD: ${{ secrets.KURO_UPDATE_KEY_PASSWORD }}
+        run: |
+          cargo install --git https://github.com/sh1neiNouzen86/kuro-update --tag v0.1.0 --features release-tool --locked
+          v=${GITHUB_REF_NAME#v}
+          cp packaging/codesign.cer release/anchor-codesign.cer
+          kuro-release manifest anchor "$v" release \
+            "windows-x86_64-msi=anchor-$v-x64.msi" \
+            "windows-x86_64-portable=anchor-$v-x64-portable.zip" \
+            "linux-x86_64-portable=anchor-$v-linux-x86_64.tar.gz" \
+            "macos-aarch64-portable=anchor-$v-macos-aarch64.tar.gz" \
+            "macos-x86_64-portable=anchor-$v-macos-x86_64.tar.gz"
+          # The CI key must match the one compiled into the app.
+          kuro-release verify "$(cat packaging/update.pub)" release/update.json release/update.json.minisig
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          extra=()
+          case "$GITHUB_REF_NAME" in *-*) extra+=(--prerelease) ;; esac
+          gh release create "$GITHUB_REF_NAME" release/* --verify-tag --generate-notes --title "Anchor $GITHUB_REF_NAME" "${extra[@]}"

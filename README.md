@@ -2,7 +2,7 @@
 
 One place for your GitHub, GitLab, Codeberg/Forgejo and Gitea accounts, on public or self-hosted instances. You sign in once per forge, and after that git, `gh` and `glab` stay logged in.
 
-anchor comes as a CLI, a terminal UI and a native desktop app. On macOS and Windows, the desktop app places its panel at the top-left and bottom-right of the usable screen, respectively. Its menu-bar or notification-area icon toggles the panel; use the icon’s context menu to quit. On Linux, the Omarchy plugin provides the bar panel.
+anchor comes as a CLI, a terminal UI and a native desktop app. On Windows, the desktop app is built on [`kuro-ui`](https://github.com/sh1neiNouzen86/kuro-ui) (native Direct2D/DirectWrite with Win10 Fluent Acrylic, Reveal Highlight, live theme presets and a notification-area tray icon). On macOS, the desktop app places its panel at the top-left of the usable screen with a menu-bar icon. On Linux, the Omarchy plugin provides the bar panel.
 
 ## Why
 
@@ -26,7 +26,7 @@ Requirements:
 - Rust (rustup).
 - On macOS, the Xcode command line tools.
 - On Linux, the libdbus development files and `pkg-config` (`libdbus-1-dev` on Debian/Ubuntu, `dbus` on Arch), and a Secret Service provider at run time: gnome-keyring, KWallet or KeePassXC.
-- On Windows, the GNU toolchain is enough. Release builds precompile GPUI's shaders with `fxc.exe` from the Windows SDK (`winget install --id Microsoft.WindowsSDK.10.0.26100 -e`). Without the SDK, `install.ps1` installs a dev-profile GUI that compiles its shaders at runtime from the cargo registry. That works, but rerun the script once the SDK is installed.
+- On Windows, the native `kuro-ui` GUI uses Direct2D/DirectWrite directly — no Windows SDK shader compiler (`fxc.exe`) is required.
 
 ## Omarchy bar interface
 
@@ -150,6 +150,13 @@ The UI is designed first in Penpot (file **rebro**), then implemented to match:
 - **GNOME (libadwaita):** a split view, boxed lists and AdwDialog.
 
 The app picks the look from the OS and follows the system's light/dark setting live. To preview the other looks on one machine, set `ANCHOR_STYLE=windows|mac|gnome` and `ANCHOR_THEME=light|dark`. Design exports sit next to screenshots of the running app in [docs/design](docs/design/README.md).
+
+## Releases and Updates
+
+- **Downloads**: [GitHub Releases](https://github.com/sh1neiNouzen86/anchor/releases): Windows MSI and portable ZIP; Linux and macOS CLI/TUI archives.
+- **Versioning**: SemVer, sourced from `Cargo.toml`. Release with `.\scripts\bump.ps1 X.Y.Z`, commit, then push the tag `vX.Y.Z`.
+- **Signing**: Windows binaries and MSI are Authenticode-signed and timestamped with the self-signed certificate in `packaging/codesign.cer` (SmartScreen may warn). macOS binaries are ad-hoc signed, not notarized. Every release has a signed `SHA256SUMS`.
+- **Auto-update**: the Windows GUI and TUI install newer signed releases automatically via [`kuro-update`](https://github.com/sh1neiNouzen86/kuro-update). Control it with `anchor auto-update on|off|status`; update manually with `anchor update`.
 
 ## Development
 

@@ -12,6 +12,7 @@ pub mod model;
 pub mod oauth;
 pub mod store;
 pub mod sync;
+pub mod update;
 
 pub use model::{Account, Forge, Health};
 pub use store::Store;

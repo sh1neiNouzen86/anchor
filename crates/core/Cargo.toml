@@ -2,6 +2,7 @@
 name = "anchor-core"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 
 [dependencies]
 anyhow.workspace = true
@@ -14,3 +15,4 @@ ureq.workspace = true
 sha2 = "0.10"
 base64 = "0.22"
 getrandom = "0.2"
+kuro-update = { git = "https://github.com/sh1neiNouzen86/kuro-update.git", tag = "v0.1.0" }

@@ -38,12 +38,19 @@ struct App {
     table: TableState,
     mode: Mode,
     status: Line<'static>,
+    update_rx: mpsc::Receiver<String>,
 }
 
 pub fn run(store: Store) -> anyhow::Result<()> {
     let mut terminal = ratatui::init();
     execute!(std::io::stdout(), EnableBracketedPaste)?;
-    let mut app = App { store, table: TableState::default().with_selected(Some(0)), mode: Mode::List, status: help() };
+    let mut app = App {
+        store,
+        table: TableState::default().with_selected(Some(0)),
+        mode: Mode::List,
+        status: help(),
+        update_rx: crate::update::spawn_background(),
+    };
     let res = app.run(&mut terminal);
     execute!(std::io::stdout(), DisableBracketedPaste)?;
     ratatui::restore();
@@ -62,6 +69,9 @@ impl App {
     fn run(&mut self, terminal: &mut DefaultTerminal) -> anyhow::Result<()> {
         loop {
             self.pump_sign_in();
+            if let Ok(msg) = self.update_rx.try_recv() {
+                self.status = Line::from(Span::styled(msg, Style::default().fg(Color::Green)));
+            }
             terminal.draw(|f| self.draw(f))?;
             if !event::poll(Duration::from_millis(250))? {
                 continue;
