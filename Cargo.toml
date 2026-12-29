@@ -5,7 +5,7 @@ members = ["crates/core", "crates/cli", "crates/gui"]
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
-license = "LicenseRef-MIT-NC"
+license = "LicenseRef-MITNC-1.0"
 
 [workspace.dependencies]
 anchor-core = { path = "crates/core" }
