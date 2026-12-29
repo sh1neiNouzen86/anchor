@@ -57,50 +57,68 @@ jobs:
             dist/*.msi
             dist/*.zip
 
-  unix:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: ubuntu-latest, target: x86_64-unknown-linux-gnu, name: linux-x86_64, test: true }
-          - { os: macos-latest, target: aarch64-apple-darwin, name: macos-aarch64, test: true }
-          - { os: macos-latest, target: x86_64-apple-darwin, name: macos-x86_64, test: false }
-    runs-on: ${{ matrix.os }}
+  linux:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.target }}
+          targets: x86_64-unknown-linux-gnu
 
       - name: Install libdbus
-        if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
 
       - name: Test
-        if: matrix.test
         run: cargo test --locked -p anchor-core -p anchor
 
       - name: Build and package CLI/TUI
         run: |
-          cargo build --release --locked -p anchor --target ${{ matrix.target }}
+          cargo build --release --locked -p anchor --target x86_64-unknown-linux-gnu
           version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')
           mkdir -p stage dist
-          cp target/${{ matrix.target }}/release/anchor README.md stage/
-          if [ "$RUNNER_OS" = macOS ]; then
-            # Ad-hoc signature: integrity only, no Apple Developer ID.
-            codesign --force --sign - stage/anchor
-            codesign --verify --strict stage/anchor
-          fi
-          tar -czf "dist/anchor-$version-${{ matrix.name }}.tar.gz" -C stage anchor README.md
+          cp target/x86_64-unknown-linux-gnu/release/anchor README.md stage/
+          tar -czf "dist/anchor-$version-linux-x86_64.tar.gz" -C stage anchor README.md
 
       - uses: actions/upload-artifact@v7
         with:
-          name: anchor-${{ matrix.name }}
+          name: anchor-linux-x86_64
+          path: dist/*.tar.gz
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - name: Test
+        run: cargo test --locked -p anchor-core -p anchor
+
+      - name: Build and package CLI/TUI (aarch64 + x86_64)
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')
+          mkdir -p dist
+          for pair in "aarch64-apple-darwin:macos-aarch64" "x86_64-apple-darwin:macos-x86_64"; do
+            target="${pair%%:*}"
+            name="${pair##*:}"
+            cargo build --release --locked -p anchor --target "$target"
+            rm -rf stage && mkdir -p stage
+            cp "target/$target/release/anchor" README.md stage/
+            # Ad-hoc signature: integrity only, no Apple Developer ID.
+            codesign --force --sign - stage/anchor
+            codesign --verify --strict stage/anchor
+            tar -czf "dist/anchor-$version-$name.tar.gz" -C stage anchor README.md
+          done
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: anchor-macos
           path: dist/*.tar.gz
 
   publish:
     if: github.ref_type == 'tag'
-    needs: [windows, unix]
+    needs: [windows, linux, macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write
